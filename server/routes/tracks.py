@@ -772,14 +772,18 @@ async def _resolve_online_audio(track_id: int, t: Track,
         meta = TrackMeta(source="zaycev", external_id="", title=t.title or "",
                          artist=t.artist or "", duration=int(t.duration or 0))
         cquery = _clean_query(query)
-        for prov, name in ((zay, "zaycev"), (mpp, "mp3party"),
-                           (svn, "saavn"), (scc, "soundcloud"),
-                           (hzm, "hitmoz"), (hpl, "hotplayer"),
-                           (aud, "audius")):
+        order = ((zay, "zaycev"), (mpp, "mp3party"),
+                 (svn, "saavn"), (scc, "soundcloud"),
+                 (hzm, "hitmoz"), (hpl, "hotplayer"),
+                 (aud, "audius"))
+
+        async def _one(prov, name):
+            """Один источник: поиск → матч → URL, с жёстким таймаутом.
+            Зависший сайт больше не блокирует остальных (параллелим gather'ом)."""
             try:
-                cands = await prov.search(cquery, limit=6)
+                cands = await asyncio.wait_for(prov.search(cquery, limit=6), timeout=8)
                 if not cands:
-                    continue
+                    return None
                 m = best_match(meta, cands, min_score=0.5)
                 # guard по артисту обязателен — сайты отдают тёзок-однофамильцев;
                 # если матч слабый, допускаем первого результата только с чистым артистом
@@ -791,22 +795,32 @@ async def _resolve_online_audio(track_id: int, t: Track,
                     # источники без длительности — доверяем только точному названию
                     m = None
                 if not m:
-                    continue
+                    return None
                 if name == "soundcloud":
                     # HLS-плейлист fMP4 — браузер его не играет, отдаём как
                     # спец-маркер: стрим-роут транскодирует ffmpeg'ом на лету
-                    got = await scc.hls_stream(m.external_id)
+                    got = await asyncio.wait_for(scc.hls_stream(m.external_id), timeout=10)
                     if got:
                         log.info("онлайн-звук «%s» → soundcloud (hls): %s",
                                  cquery[:44], m.display())
-                        return f"sc-hls:{got}", "soundcloud", False
-                    continue
-                url = await prov.download_url(m)
+                        return (name, f"sc-hls:{got}", m.display())
+                    return None
+                url = await asyncio.wait_for(prov.download_url(m), timeout=12)
                 if url:
                     log.info("онлайн-звук «%s» → %s: %s", cquery, name, m.display())
-                    return url, name, False
+                    return (name, url, m.display())
+                return None
             except Exception as e:
                 log.info("онлайн-звук %s не удался: %s", name, type(e).__name__)
+                return None
+
+        # ПАРАЛЛЕЛЬНО все 7 источников; берём первый удачный ПО ПРИОРИТЕТУ
+        # (порядок order). Худший случай ≈ 12с вместо прежних ~35с последовательно.
+        got = await asyncio.gather(*(_one(p, n) for p, n in order),
+                                   return_exceptions=True)
+        for r in got:
+            if isinstance(r, tuple) and r and r[1]:
+                return r[1], r[0], False
         return None
 
     q = f"{t.artist or ''} {t.title or ''}".strip()
@@ -843,7 +857,8 @@ async def _resolve_online_audio(track_id: int, t: Track,
                 log.info("онлайн-звук: ЯМ не дал результата (%s) — фолбэк на прямые сайты",
                          q[:46])
                 try:
-                    full = await asyncio.wait_for(t_dir, timeout=32)
+                    # прямые источники уже параллельны внутри; 15с достаточно
+                    full = await asyncio.wait_for(t_dir, timeout=15)
                 except Exception:
                     full = None
     if not full:
