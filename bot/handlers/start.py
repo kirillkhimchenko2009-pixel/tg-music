@@ -90,7 +90,7 @@ async def cmd_start(message: types.Message, command: CommandObject):
         # старая механика заменена на единый код FIRST (150 активаций):
         # по диплинку объясняем, куда ввести
         await message.answer(
-            "🎁 Промокод на месяц Vibe Lite теперь один — <b>FIRST</b>\n\n"
+            "🎁 Промокод на 3 месяца Vibe Lite — <b>FIRST</b>\n\n"
             "Введи его через кнопку «🌟 Промокод» ниже. Работает для первых "
             "150 активаций — не тяни!")
         return
@@ -189,7 +189,7 @@ async def _handle_gift150(message: types.Message) -> None:
             log.info("gift150: выдан %s (uid=%s, осталось %s)", code, uid,
                      left - 1)
     await message.answer(
-        f"🎁 Твой промокод на <b>месяц Vibe Lite — бесплатно</b>:\n\n"
+        f"🎁 Твой промокод на <b>3 месяца Vibe Lite — бесплатно</b>:\n\n"
         f"<code>{_html.escape(code)}</code>\n\n"
         f"Активируй: кнопка «🌟 Промокод» ниже → введи код.\n"
         f"Забирай друзей: /ref — +3 дня за каждого.")

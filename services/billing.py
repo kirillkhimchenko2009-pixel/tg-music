@@ -187,8 +187,8 @@ async def link_invoice(bot_token: str, tier: str, term: str, user_id: int,
 PROMO_SEED: dict[str, dict] = {
     # безлимитный Pro навсегда, без лимита активаций (по разу на пользователя)
     "sever1908": {"tier": "pro", "days": None, "max_uses": None, "note": "вечный Pro"},
-    # вирусная раздача: один код FIRST, 150 активаций, месяц Lite
-    "FIRST": {"tier": "lite", "days": 31, "max_uses": 150, "note": "giveaway из видео"},
+    # вирусная раздача: один код FIRST, 150 активаций, 3 месяца Lite
+    "FIRST": {"tier": "lite", "days": 92, "max_uses": 150, "note": "giveaway из видео"},
 }
 
 
@@ -199,6 +199,10 @@ async def seed_promos(s: AsyncSession) -> None:
         if exists is None:
             s.add(PromoCode(code=code, tier=cfg["tier"], days=cfg.get("days"),
                             max_uses=cfg.get("max_uses"), note=cfg.get("note", "")))
+        elif cfg.get("days") and exists.days != cfg["days"]:
+            # сид изменился (например, FIRST месяц → 3 месяца) — обновляем живую строку
+            exists.days = cfg["days"]
+            exists.note = cfg.get("note", exists.note)
     await s.commit()
 
 
