@@ -16,6 +16,21 @@ export MEDIA_ROLE=app
 export MEDIA_WORKER_NAME=botkeep
 export MEDIA_POLL_SEC=3
 
+# Health-сервер: панель ждёт открытый порт как признак «онлайн»
+# (SERVER_PORT задаёт панель; 7860 — запасной вариант).
+python - <<'PY' &
+import http.server, os
+h = http.server.BaseHTTPRequestHandler
+class H(h):
+    def do_GET(self):
+        self.send_response(200); self.end_headers()
+        self.wfile.write(b'{"ok":true,"service":"vibe-botkeep"}')
+    def log_message(self, *a): pass
+srv = http.server.HTTPServer(('0.0.0.0', int(os.environ.get('SERVER_PORT', 7860))), H)
+srv.serve_forever()
+PY
+HEALTH_PID=$!
+
 # Зависимости: ставим один раз (маркер в data/) — последующие старты мгновенные.
 if ! python -c "import aiogram" 2>/dev/null; then
   echo "[botkeep] ставим зависимости (requirements.txt)..."
@@ -28,6 +43,7 @@ stop_all() {
   echo "[botkeep] SIGTERM — глушим процессы"
   [ -n "${BOT_PID:-}" ] && kill "$BOT_PID" 2>/dev/null
   [ -n "${WRK_PID:-}" ] && kill "$WRK_PID" 2>/dev/null
+  [ -n "${HEALTH_PID:-}" ] && kill "$HEALTH_PID" 2>/dev/null
   exit 0
 }
 trap stop_all TERM INT
