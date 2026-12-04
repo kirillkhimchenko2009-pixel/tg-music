@@ -14,17 +14,17 @@ if [ -n "$BACKUP_REPO" ] && [ -n "$HF_TOKEN" ]; then
   python deploy/hf-space/backup.py watch &
 fi
 
-# ВРЕМЕННО бот снова на Render: HF-аккаунт (vibe-worker) заблокирован HF.
-# Загрузки в основном уходят во внешние воркеры (Botkeep), но музыкальная
-# очередь бота может качать и сама — на free-инстансе следить за памятью.
-(
-  set +e
-  while true; do
-    python run_bot.py
-    code=$?
-    echo "[run.sh] бот завершился (code=$code), перезапуск через 10 с"
-    sleep 10
-  done
-) &
+# Поллинг бота переехал на Botkeep (deploy/botkeep/run_all.sh) — Render free
+# засыпает без HTTP-трафика и поллинг умирает, плюс два поллера дают 409.
+# Вернуть сюда бота можно, но только когда Botkeep-поллер выключен.
+# (
+#   set +e
+#   while true; do
+#     python run_bot.py
+#     code=$?
+#     echo "[run.sh] бот завершился (code=$code), перезапуск через 10 с"
+#     sleep 10
+#   done
+# ) &
 
 exec python run_server.py
