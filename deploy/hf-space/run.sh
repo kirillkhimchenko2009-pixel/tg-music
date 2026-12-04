@@ -14,17 +14,17 @@ if [ -n "$BACKUP_REPO" ] && [ -n "$HF_TOKEN" ]; then
   python deploy/hf-space/backup.py watch &
 fi
 
-# БОТ УБРАН с Render: поллинг переехал на HF Space (vibe-worker) — на
-# free-инстансе 512 МБ сервер+бот+тяжёлые скачивания давали OOM-kill.
-# Если нужно вернуть бота — раскомментируй блок ниже и запушь.
-# (
-#   set +e
-#   while true; do
-#     python run_bot.py
-#     code=$?
-#     echo "[run.sh] бот завершился (code=$code), перезапуск через 10 с"
-#     sleep 10
-#   done
-# ) &
+# ВРЕМЕННО бот снова на Render: HF-аккаунт (vibe-worker) заблокирован HF.
+# Загрузки в основном уходят во внешние воркеры (Botkeep), но музыкальная
+# очередь бота может качать и сама — на free-инстансе следить за памятью.
+(
+  set +e
+  while true; do
+    python run_bot.py
+    code=$?
+    echo "[run.sh] бот завершился (code=$code), перезапуск через 10 с"
+    sleep 10
+  done
+) &
 
 exec python run_server.py
